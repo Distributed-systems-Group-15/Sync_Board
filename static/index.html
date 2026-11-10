@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SynBoard</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="toolbar">
+    <div class="brand">Syn<span>Board</span></div>
+
+    <div class="group" id="tools">
+      <button data-tool="select"  title="Select & move (V)">⬚ Select</button>
+      <button data-tool="pen"     title="Freehand pen (P)">✎ Pen</button>
+      <button data-tool="eraser"  title="Eraser - removes objects (E)">⌫ Eraser</button>
+      <button data-tool="rect"    title="Rectangle (R)">▭ Rect</button>
+      <button data-tool="ellipse" title="Circle / ellipse (O)">◯ Circle</button>
+      <button data-tool="line"    title="Line (L)">╱ Line</button>
+      <button data-tool="arrow"   title="Arrow (A)">➝ Arrow</button>
+      <button data-tool="text"    title="Text (T)">T Text</button>
+    </div>
+
+    <div class="group">
+      <input type="color" id="color" value="#1f2937" title="Colour">
+      <label title="Stroke width">W
+        <select id="width">
+          <option>1</option><option>2</option><option selected>3</option>
+          <option>5</option><option>8</option><option>12</option><option>20</option>
+        </select>
+      </label>
+      <label title="Font size">Aa
+        <select id="fontSize">
+          <option>14</option><option>18</option><option selected>24</option>
+          <option>32</option><option>48</option><option>64</option>
+        </select>
+      </label>
+      <label class="check" title="Bold text"><input type="checkbox" id="bold"> <b>B</b></label>
+      <label class="check" title="Fill shapes"><input type="checkbox" id="fill"> Fill</label>
+    </div>
+
+    <div class="group">
+      <button id="undo" title="Undo (Ctrl/Cmd+Z)">↶ Undo</button>
+      <button id="redo" title="Redo (Ctrl/Cmd+Shift+Z)">↷ Redo</button>
+      <button id="delete" title="Delete selected (Del)">🗑 Delete</button>
+      <button id="clear" class="danger" title="Clear the whole board">Clear</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="canvasWrap">
+      <canvas id="board"></canvas>
+      <input id="textInput" class="text-input" type="text" autocomplete="off" spellcheck="false">
+      <div id="banner" class="banner hidden"></div>
+    </div>
+
+    <aside class="sidebar">
+      <section>
+        <h3>You</h3>
+        <div class="row"><span class="dot" id="myColor"></span>
+          <input id="myName" maxlength="40" title="Your display name"></div>
+        <div class="muted small">Board: <b id="boardName"></b></div>
+      </section>
+
+      <section>
+        <h3>Connection</h3>
+        <dl class="kv">
+          <dt>State</dt><dd id="connState">connecting…</dd>
+          <dt>Node</dt><dd id="connNode">-</dd>
+          <dt>Role</dt><dd id="connRole">-</dd>
+          <dt>Leader</dt><dd id="connLeader">-</dd>
+          <dt>Term</dt><dd id="connTerm">-</dd>
+          <dt>Applied</dt><dd id="connApplied">-</dd>
+          <dt>Digest</dt><dd id="connDigest" class="mono">-</dd>
+          <dt>Members</dt><dd id="connMembers">-</dd>
+          <dt>Alive</dt><dd id="connAlive">-</dd>
+          <dt>Latency</dt><dd id="connLatency">-</dd>
+          <dt>Pending</dt><dd id="connPending">0</dd>
+        </dl>
+        <a href="/dashboard" target="_blank" class="small">Open cluster dashboard ↗</a>
+      </section>
+
+      <section>
+        <h3>Online <span id="userCount" class="muted"></span></h3>
+        <ul id="users" class="users"></ul>
+      </section>
+
+      <section class="muted small">
+        Tip: open this page on another node's address (or in a second window) and draw -
+        every stroke is committed through Raft before it appears everywhere.
+      </section>
+    </aside>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

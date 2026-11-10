@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SynBoard Cluster</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    body { display: block; padding: 16px; overflow: auto; }
+    h1 { margin: 0 0 4px; font-size: 22px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-top: 14px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+    .card.leader { border: 2px solid var(--accent); }
+    .card.down { opacity: .55; border-style: dashed; }
+    .card h2 { margin: 0 0 6px; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+    .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #e5e7eb; text-transform: uppercase; }
+    .badge.leader { background: var(--accent); color: #fff; }
+    .badge.candidate { background: var(--warn); color: #fff; }
+    .badge.down { background: var(--danger); color: #fff; }
+    .summary { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 10px; }
+    .summary div b { font-size: 18px; display: block; }
+    .actions { margin-top: 8px; }
+    .consistent { color: var(--ok); font-weight: 600; }
+    .inconsistent { color: var(--warn); font-weight: 600; }
+    code { background: #eef; padding: 1px 4px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <h1>Syn<span style="color:var(--accent)">Board</span> cluster dashboard</h1>
+  <div class="muted">Polls <code>/api/status</code> on every member once per second.
+    <a href="/">Back to the whiteboard</a></div>
+
+  <div class="summary">
+    <div><span class="muted">Members</span><b id="sMembers">-</b></div>
+    <div><span class="muted">Up</span><b id="sUp">-</b></div>
+    <div><span class="muted">Leader</span><b id="sLeader">-</b></div>
+    <div><span class="muted">Term</span><b id="sTerm">-</b></div>
+    <div><span class="muted">Majority needed</span><b id="sQuorum">-</b></div>
+    <div><span class="muted">Replica consistency</span><b id="sConsistent">-</b></div>
+  </div>
+
+  <div class="cards" id="cards"></div>
+
+<script>
+(() => {
+  'use strict';
+  const known = new Map();   // node id -> url (never forgotten, so dead nodes stay visible)
+
+  async function fetchJson(url, ms) {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), ms || 900);
+    try { const r = await fetch(url, { signal: ctrl.signal, cache: 'no-store' }); return await r.json(); }
+    finally { clearTimeout(t); }
+  }
+
+  async function refreshMembers() {
+    const sources = [location.origin].concat(Array.from(known.values()));
+    for (const base of sources) {
+      try {
+        const info = await fetchJson(base + '/api/cluster');
+        info.nodes.forEach((n) => known.set(n.id, n.url));
+        return;
+      } catch (e) { /* try the next node */ }
+    }
+  }
+
+  async function poll() {
+    await refreshMembers();
+    const entries = Array.from(known.entries()).sort();
+    const results = await Promise.all(entries.map(async ([id, url]) => {
+      try { return { id, url, s: await fetchJson(url + '/api/status') }; }
+      catch (e) { return { id, url, s: null }; }
+    }));
+    render(results);
+  }
+
+  function esc(v) { return String(v == null ? '-' : v).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
+
+  function render(results) {
+    const up = results.filter((r) => r.s);
+    const leaders = up.filter((r) => r.s.role === 'leader');
+    const leader = leaders.sort((a, b) => b.s.term - a.s.term)[0];
+    const members = leader ? leader.s.members : (up[0] ? up[0].s.members : []);
+    document.getElementById('sMembers').textContent = members.length + ' (' + members.join(', ') + ')';
+    document.getElementById('sUp').textContent = up.length + ' / ' + results.length;
+    document.getElementById('sLeader').textContent = leader ? leader.id : 'none (election)';
+    document.getElementById('sTerm').textContent = up.length ? Math.max(...up.map((r) => r.s.term)) : '-';
+    document.getElementById('sQuorum').textContent = leader ? leader.s.quorum : '-';
+
+    // Replicas that applied the same index must have the same digest.
+    const byIndex = new Map();
+    up.forEach((r) => {
+      const k = r.s.last_applied;
+      if (!byIndex.has(k)) byIndex.set(k, new Set());
+      byIndex.get(k).add(r.s.digest);
+    });
+    const conflict = Array.from(byIndex.values()).some((set) => set.size > 1);
+    const allSame = byIndex.size === 1;
+    const c = document.getElementById('sConsistent');
+    c.textContent = conflict ? 'DIVERGED!' : (allSame ? 'identical ✓' : 'converging…');
+    c.className = conflict ? 'state-bad' : (allSame ? 'consistent' : 'inconsistent');
+
+    const cards = document.getElementById('cards');
+    cards.innerHTML = '';
+    for (const r of results) {
+      const div = document.createElement('div');
+      const s = r.s;
+      const role = s ? s.role : 'down';
+      div.className = 'card ' + (role === 'leader' ? 'leader' : '') + (s ? '' : ' down');
+      if (!s) {
+        div.innerHTML = '<h2>' + esc(r.id) + ' <span class="badge down">down</span></h2>' +
+          '<div class="muted">' + esc(r.url) + '</div><div>Not responding.</div>';
+      } else {
+        const m = s.metrics || {};
+        const repl = s.replication ? Object.entries(s.replication)
+          .map(([p, v]) => esc(p) + ': match ' + v.match).join('<br>') : '';
+        div.innerHTML =
+          '<h2>' + esc(s.node) + ' <span class="badge ' + role + '">' + role + '</span></h2>' +
+          '<div class="muted small"><a href="' + esc(r.url) + '/" target="_blank">' + esc(r.url) + '</a></div>' +
+          '<dl class="kv" style="margin-top:8px">' +
+          '<dt>Term</dt><dd>' + esc(s.term) + '</dd>' +
+          '<dt>Leader</dt><dd>' + esc(s.leader) + '</dd>' +
+          '<dt>Voted for</dt><dd>' + esc(s.voted_for) + '</dd>' +
+          '<dt>Log</dt><dd>' + esc(s.log_length) + ' entries</dd>' +
+          '<dt>Commit</dt><dd>#' + esc(s.commit_index) + '</dd>' +
+          '<dt>Applied</dt><dd>#' + esc(s.last_applied) + '</dd>' +
+          '<dt>Digest</dt><dd class="mono">' + esc(s.digest) + '</dd>' +
+          '<dt>Members</dt><dd>' + esc((s.members || []).join(', ')) + '</dd>' +
+          '<dt>Alive peers</dt><dd>' + esc((s.alive_peers || []).join(', ')) + '</dd>' +
+          '<dt>Browsers</dt><dd>' + esc(s.clients) + '</dd>' +
+          '<dt>Objects</dt><dd>' + esc(Object.entries(s.boards || {}).map(([b, n]) => b + ': ' + n).join(', ') || 0) + '</dd>' +
+          '<dt>Latency</dt><dd>p50 ' + esc(m.ack_latency_ms_p50) + ' / p95 ' + esc(m.ack_latency_ms_p95) + ' ms</dd>' +
+          '<dt>Throughput</dt><dd>' + esc(m.throughput_ops_per_s_10s) + ' ops/s (10 s)</dd>' +
+          (repl ? '<dt>Followers</dt><dd>' + repl + '</dd>' : '') +
+          '<dt>Uptime</dt><dd>' + esc(s.uptime_s) + ' s</dd>' +
+          '</dl>';
+        if (leader && s.role !== 'leader' && (leader.s.members || []).includes(s.node)) {
+          const btn = document.createElement('button');
+          btn.textContent = 'Remove from cluster';
+          btn.className = 'danger';
+          btn.onclick = async () => {
+            if (!confirm('Ask leader ' + leader.id + ' to remove ' + s.node + '?')) return;
+            const res = await fetch(leader.url + '/api/cluster/remove?node=' + encodeURIComponent(s.node), { method: 'POST' });
+            alert(JSON.stringify(await res.json()));
+          };
+          const actions = document.createElement('div');
+          actions.className = 'actions';
+          actions.appendChild(btn);
+          div.appendChild(actions);
+        }
+      }
+      cards.appendChild(div);
+    }
+  }
+
+  poll();
+  setInterval(poll, 1000);
+})();
+</script>
+</body>
+</html>
