@@ -38,7 +38,14 @@ vm_exists() { multipass info "$1" >/dev/null 2>&1; }
 
 vm_ip() {
   multipass info "$1" --format json |
-    python3 -c "import json,sys; print(json.load(sys.stdin)['info'][sys.argv[1]]['ipv4'][0])" "$1"
+    python3 -c "
+import json, sys
+info = json.load(sys.stdin)['info'][sys.argv[1]]
+ips = info.get('ipv4') or []
+if not ips:
+    sys.exit(f\"{sys.argv[1]} has no IPv4 address (state: {info.get('state')}). \"
+             'The VM did not get a DHCP lease - check the host firewall / multipass networking.')
+print(ips[0])" "$1"
 }
 
 # All synboard VMs that currently exist, sorted by number.
@@ -57,10 +64,12 @@ require_vm_name() {
 launch_vm() {
   local vm="$1"
   if vm_exists "$vm"; then
-    log "$vm already exists ($(vm_ip "$vm"))"
+    local ip
+    ip="$(vm_ip "$vm")" || exit 1
+    log "$vm already exists ($ip)"
   else
     log "launching $vm (Ubuntu 26.04, 1 CPU, 1 GB RAM, 5 GB disk)..."
-    multipass launch 26.04 --name "$vm" --cpus 1 --memory 1G --disk 5G
+    multipass launch 26.04 --name "$vm" --cpus 1 --memory 1G --disk 5G --timeout 900
   fi
 }
 
@@ -85,8 +94,9 @@ write_config() {
 
 deploy_to() {
   local vm="$1"
-  local bundle
-  bundle="$(mktemp -t synboard).tar.gz"
+  # Build the bundle inside the project, not /tmp: snap-installed multipass has a
+  # private /tmp and cannot see files in the host's /tmp.
+  local bundle="$ROOT/synboard-bundle-$$.tar.gz"
   # COPYFILE_DISABLE/--no-xattrs keep macOS metadata out of the archive (avoids tar warnings on Linux).
   COPYFILE_DISABLE=1 tar -C "$ROOT" --no-xattrs --exclude='__pycache__' -czf "$bundle" synboard static config scripts
   multipass transfer "$bundle" "$vm:/home/ubuntu/synboard.tar.gz"
