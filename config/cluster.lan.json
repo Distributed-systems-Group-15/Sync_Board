@@ -1,0 +1,8 @@
+{
+  "nodes": {
+    "lap1": {"host": "172.20.10.2", "peer_port": 9000, "http_port": 8000},
+    "lap2": {"host": "172.20.10.4", "peer_port": 9000, "http_port": 8000},
+    "lap3": {"host": "172.20.10.3", "peer_port": 9000, "http_port": 8000},
+    "lap4": {"host": "172.20.10.5", "peer_port": 9000, "http_port": 8000}
+  }
+}
