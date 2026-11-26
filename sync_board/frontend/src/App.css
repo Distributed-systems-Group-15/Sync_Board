@@ -1,38 +1,30 @@
+/* https://www.w3schools.com/howto/howto_js_topnav.asp */
+/* https://stackoverflow.com/questions/1575141/how-to-make-a-div-100-height-of-the-browser-window */
+
 body {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 100vh;
-    background-color: #6859f0;
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-    font-family: 'Franklin Gothic Medium', 'Arial Narrow', Arial, sans-serif;
+  background-color: #2f008d;
+  text-align: center;
+  align-items: center;
+  color: #5500ff;
+  padding: 10px 10px 10px 10px;
+  overflow: hidden;
 }
 
-/* .container {
-    display: flex;
-    gap: 10px;
-    height: 540px;
-    max-width: 1050px;
-    width: 100%;
-    border-radius: 20px;
-} */
-
-/* https://www.w3schools.com/howto/howto_js_topnav.asp */
 .navbar {
 
-  overflow: hidden;
-      width: 100%;
+    width: 100%;
     height: 200px;
     border-radius: 0px;
+    align-self: center;
     align-items: center;
     background-color: #f8f7f6;
+    margin-bottom: 10px;
+
 }
 
 /* Style the links inside the navigation bar */
 .navbar a {
-  float: left;
+  float: inline-start;
   color: #5b3232;
   text-align: center;
   align-items: center;
@@ -43,19 +35,19 @@ body {
 
 /* Change the color of links on hover */
 .navbar a:hover {
-  background-color: #8e9dff;
-  color: rgb(191, 191, 227);
+  background-color: #9c9fff;
+  color: rgb(0, 0, 0);
 }
 
 /* Add a color to the active/current link */
-.topnav a.active {
+.navbar a.active {
   background-color: #04AA6D;
-  color: rgb(132, 114, 247);
+  color: rgb(0, 0, 0);
 }
-
 
 .buttons button {
     width: 80%;
+    align-self: center;
     color: #ffffff00;
     border: none;
     outline: none;
@@ -63,7 +55,7 @@ body {
     padding: px 0;
     margin-bottom: 13px;
     background: none;
-    border-radius: 5px;
+    border-radius: 0px;
     cursor: pointer;
 }
 
@@ -72,9 +64,16 @@ body {
     flex: 1;
 }
 
+
 .drawing-board canvas {
-    background: rgb(78, 48, 48);
+    background: rgb(255, 255, 255);
     width: 100%;
-    height: 590px;
-    border-radius: 10px;
+    height: 100%;
+}
+
+.drawing-board p {
+  background: rgb(255, 255, 255);
+  text-align: right;
+  width: 100%;
+  
 }
