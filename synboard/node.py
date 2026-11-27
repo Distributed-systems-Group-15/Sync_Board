@@ -36,13 +36,14 @@ from collections import deque
 from pathlib import Path
 from typing import Dict, Optional, Tuple
 
-from .clients import ClientSession
+from .api.http_routes import register_routes
+from .api.http_server import HttpServer
+from .api.websocket import WebSocket, WebSocketClosed
+from .api.ws_session import ClientSession
 from .logging_setup import setup_logging
 from .raft import ENTRY_COMMAND, ENTRY_CONFIG, LEADER, MESSAGE_TYPES as RAFT_MESSAGE_TYPES, RaftNode, RaftStorage
 from .board import BoardStateMachine, validate_op
 from .transport import PeerTransport
-from .web import HttpServer
-from .websocket import WebSocket, WebSocketClosed
 
 # Node-level (non-Raft) peer messages
 MSG_CLIENT_REQUEST = "ClientRequest"  # follower -> leader: please append this op
@@ -84,7 +85,9 @@ class SynBoardNode:
                              on_apply=self.on_entry_applied,
                              on_membership_change=self.on_membership_change,
                              is_duplicate=self.state.has_applied)
-        self.http = HttpServer(self, PROJECT_ROOT / "static")
+        self.http = HttpServer(PROJECT_ROOT / "static")
+        self.http.websocket_handler = self.handle_client
+        register_routes(self.http, self)
         self.joined = node_id in self.raft.members
 
     # ================================================================== lifecycle

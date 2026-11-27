@@ -7,9 +7,7 @@ Package layout (server side, Python standard library only):
                       and the term, vote and log on disk.
     board/            Whiteboard state machine fed by the committed Raft log, op validation.
     transport.py      Node-to-node message passing (JSON lines over TCP).
-    clients.py        Per-browser WebSocket session with its own outgoing queue.
-    web.py            Minimal HTTP server: static files, JSON API and WebSocket upgrade.
-    websocket.py      RFC 6455 WebSocket framing (server and client side).
+    api/              What browsers talk to: HTTP server and routes, WebSocket, sessions.
     logging_setup.py  Logging of all important events to console and data/<node>/node.log.
 """
 
