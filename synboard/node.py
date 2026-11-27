@@ -38,9 +38,8 @@ from typing import Dict, Optional, Tuple
 
 from .clients import ClientSession
 from .logging_setup import setup_logging
-from .raft import ENTRY_COMMAND, ENTRY_CONFIG, LEADER, RAFT_MESSAGE_TYPES, RaftNode
+from .raft import ENTRY_COMMAND, ENTRY_CONFIG, LEADER, MESSAGE_TYPES as RAFT_MESSAGE_TYPES, RaftNode, RaftStorage
 from .board import BoardStateMachine, validate_op
-from .storage import RaftStorage
 from .transport import PeerTransport
 from .web import HttpServer
 from .websocket import WebSocket, WebSocketClosed
@@ -76,6 +75,7 @@ class SynBoardNode:
         self.ack_latencies_ms: deque = deque(maxlen=1000)
         self.apply_times: deque = deque(maxlen=20000)
 
+        self.joined = False     # set once this node has been part of the configuration
         self.state = BoardStateMachine()
         self.transport = PeerTransport(node_id, bind_host, int(my_info["peer_port"]),
                                        (my_info["host"], int(my_info["peer_port"])),
@@ -85,6 +85,7 @@ class SynBoardNode:
                              on_membership_change=self.on_membership_change,
                              is_duplicate=self.state.has_applied)
         self.http = HttpServer(self, PROJECT_ROOT / "static")
+        self.joined = node_id in self.raft.members
 
     # ================================================================== lifecycle
     async def run(self) -> None:
@@ -222,6 +223,8 @@ class SynBoardNode:
                                      "latency_ms": round(latency_ms, 1)})
 
     def on_membership_change(self, members: Dict[str, dict]) -> None:
+        if self.node_id in members:
+            self.joined = True
         info = self.cluster_info()
         for client in list(self.clients):
             client.send({"t": "cluster", "cluster": info})
@@ -284,10 +287,11 @@ class SynBoardNode:
     # ================================================================== membership
     async def _join_loop(self) -> None:
         """A node that is not in the configuration asks the cluster to add it."""
-        if self.node_id in self.raft.members or self.join_addr is None:
+        if self.joined or self.join_addr is None:
             return
         self.log.info("not a cluster member yet - asking %s:%d to join", *self.join_addr)
-        while self.node_id not in self.raft.members:
+        # stop asking once we have been let in, even if we are removed again later
+        while not self.joined:
             request = {"type": MSG_JOIN_REQUEST, "node_id": self.node_id, "info": self.my_info, "hops": 0}
             self.transport.send_to_address(self.join_addr, request)
             if self.raft.leader_id:

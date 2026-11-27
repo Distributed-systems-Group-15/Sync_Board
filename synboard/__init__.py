@@ -3,9 +3,9 @@
 Package layout (server side, Python standard library only):
 
     node.py           Entry point. Wires together all components of one server node.
-    raft.py           Raft consensus: leader election, log replication, membership changes.
+    raft/             Raft consensus: leader election, log replication, membership changes,
+                      and the term, vote and log on disk.
     board/            Whiteboard state machine fed by the committed Raft log, op validation.
-    storage.py        Persistent Raft state (current term, vote, log) on local disk.
     transport.py      Node-to-node message passing (JSON lines over TCP).
     clients.py        Per-browser WebSocket session with its own outgoing queue.
     web.py            Minimal HTTP server: static files, JSON API and WebSocket upgrade.
