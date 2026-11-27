@@ -173,7 +173,8 @@ class ClusterTest(unittest.IsolatedAsyncioTestCase):
                 with urllib.request.urlopen(request, timeout=5) as response:
                     return response.status, response.headers.get("Content-Type", ""), response.read()
             except urllib.error.HTTPError as error:
-                return error.code, error.headers.get("Content-Type", ""), error.read()
+                with error:
+                    return error.code, error.headers.get("Content-Type", ""), error.read()
         status, content_type, body = await asyncio.get_running_loop().run_in_executor(None, fetch)
         return status, json.loads(body) if "json" in content_type else body
 

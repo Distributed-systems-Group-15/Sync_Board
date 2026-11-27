@@ -63,8 +63,6 @@ class LeaderFailure(ClusterTest):
 
 
 class NoMajority(ClusterTest):
-    TIMING = {"op_timeout": 1.0}
-
     async def test_write_waits_and_commits_when_a_node_returns(self):
         f1, f2 = self.followers()
         leader = await self.leader()
@@ -80,6 +78,10 @@ class NoMajority(ClusterTest):
         await self.start(f2)
         ack = await a.expect("ack", lambda m: m["op_id"] == op["op_id"])
         self.assertEqual(ack["t"], "ack")
+
+
+class GivingUp(ClusterTest):
+    TIMING = {"op_timeout": 1.0}
 
     async def test_browser_is_told_when_the_wait_is_over(self):
         f1, f2 = self.followers()
