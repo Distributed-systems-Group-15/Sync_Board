@@ -360,6 +360,7 @@ scripts/run_local.sh start     # n1..n3 on http://127.0.0.1:8001 .. 8003
 scripts/run_local.sh add 4     # a fourth node joins the running cluster
 scripts/run_local.sh crash 2   # kill -9 node n2
 scripts/run_local.sh revive 2
+scripts/run_local.sh restart 2 # stop and start in one step; a removed node rejoins this way
 scripts/run_local.sh status
 scripts/run_local.sh stop
 scripts/run_local.sh reset     # stop and delete the data of n1..n9

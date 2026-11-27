@@ -5,7 +5,8 @@
 #   scripts/run_local.sh start        start n1..n3 (http 8001-8003, peer 9001-9003)
 #   scripts/run_local.sh add <k>      start n<k> (k=4..9) and JOIN it to the running cluster
 #   scripts/run_local.sh crash <k>    kill -9 node n<k>
-#   scripts/run_local.sh revive <k>   restart node n<k>
+#   scripts/run_local.sh revive <k>   start node n<k> again
+#   scripts/run_local.sh restart <k>  stop and start node n<k> (a removed node rejoins this way)
 #   scripts/run_local.sh status       role/term/leader of every local node
 #   scripts/run_local.sh stop         stop all local nodes
 #   scripts/run_local.sh reset        stop and delete the data of n1..n9 (fresh board)
@@ -48,6 +49,13 @@ case "${1:-help}" in
   add)    start_node "${2:?usage: add <4-9>}"; sleep 5; status ;;
   crash)  kill -9 "$(cat "$DATA/n${2:?}.pid")" && echo "n$2 killed" ;;
   revive) start_node "${2:?usage: revive <1-9>}" ;;
+  restart) k="${2:?usage: restart <1-9>}"
+          if [ -f "$DATA/n$k.pid" ]; then
+            pid="$(cat "$DATA/n$k.pid")"
+            kill "$pid" 2>/dev/null || true
+            for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
+          fi
+          start_node "$k"; sleep 4; status ;;
   status) status ;;
   stop)   for f in "$DATA"/*.pid; do [ -f "$f" ] && kill "$(cat "$f")" 2>/dev/null || true; rm -f "$f"; done; echo stopped ;;
   reset)  "$0" stop
