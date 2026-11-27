@@ -22,7 +22,7 @@ def add(obj):
 
 
 class ObjectsTheClientSends(unittest.TestCase):
-    """One of each shape, with exactly the fields static/js produces."""
+    """One of each shape, with exactly the fields frontend/js produces."""
 
     def test_every_tool(self):
         shapes = [

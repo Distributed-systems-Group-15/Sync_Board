@@ -32,7 +32,7 @@ class NodeConfig:
     bind_host: str = "0.0.0.0"
     join: list = field(default_factory=list)            # (host, peer_port) of existing members
     fsync: bool = False
-    static_dir: Path = PROJECT_ROOT / "static"
+    frontend_dir: Path = PROJECT_ROOT / "frontend"
     timing: Timing = field(default_factory=Timing)
 
 

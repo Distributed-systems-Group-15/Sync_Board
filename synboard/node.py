@@ -60,7 +60,7 @@ class SynBoardNode:
         self.gateway = BrowserGateway(node_id, self.raft, self.board, self.sessions,
                                       self.operations, self.presence, self.status, timing)
 
-        self.http = HttpServer(config.static_dir)
+        self.http = HttpServer(config.frontend_dir)
         self.http.websocket_handler = self.gateway.handle
         register_routes(self.http, self.status, self.membership)
 

@@ -1,4 +1,4 @@
-"""A small HTTP/1.1 server: JSON routes, the static web app and the WebSocket upgrade.
+"""A small HTTP/1.1 server: JSON routes, the web page and the WebSocket upgrade.
 
 It serves one request per connection, which is all the whiteboard page and
 the dashboard need. Routes are added with route(); see http_routes.py.
@@ -146,7 +146,7 @@ class HttpServer:
     async def _static(self, writer, path):
         if path in PAGES:
             relative = PAGES[path]
-        elif path.startswith("/static/"):
+        elif path.startswith("/static/"):       # the files in frontend/
             relative = path[len("/static/"):]
         else:
             relative = None
@@ -158,7 +158,7 @@ class HttpServer:
         await self._respond(writer, 200, file_path.read_bytes(), content_type)
 
     def _resolve(self, relative):
-        """The file for a path below static/, or None. Nothing outside that folder is served."""
+        """The file for a path inside the frontend folder, or None. Nothing outside it is served."""
         if not relative:
             return None
         try:

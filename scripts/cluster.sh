@@ -95,7 +95,7 @@ deploy_to() {
   # private /tmp and cannot see files in the host's /tmp.
   local bundle="$ROOT/synboard-bundle-$$.tar.gz"
   # COPYFILE_DISABLE/--no-xattrs keep macOS metadata out of the archive (avoids tar warnings on Linux).
-  COPYFILE_DISABLE=1 tar -C "$ROOT" --no-xattrs --exclude='__pycache__' -czf "$bundle" synboard static config scripts
+  COPYFILE_DISABLE=1 tar -C "$ROOT" --no-xattrs --exclude='__pycache__' -czf "$bundle" synboard frontend config scripts
   multipass transfer "$bundle" "$vm:/home/ubuntu/synboard.tar.gz"
   multipass exec "$vm" -- bash -c "rm -rf $REMOTE_DIR && mkdir -p $REMOTE_DIR $REMOTE_DATA && tar -xzf /home/ubuntu/synboard.tar.gz -C $REMOTE_DIR && rm /home/ubuntu/synboard.tar.gz"
   rm -f "$bundle"
