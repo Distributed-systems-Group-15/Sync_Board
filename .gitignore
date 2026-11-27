@@ -5,3 +5,4 @@ __pycache__/
 synboard-bundle-*.tar.gz
 logs/
 *.pdf
+tests/
