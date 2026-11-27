@@ -1,0 +1,80 @@
+/* https://www.w3schools.com/howto/howto_js_topnav.asp */
+/* https://stackoverflow.com/questions/1575141/how-to-make-a-div-100-height-of-the-browser-window */
+
+body {
+  background-color: #2f008d;
+  text-align: center;
+  align-items: center;
+  color: #5500ff;
+  padding: 10px 10px 10px 10px;
+  overflow: hidden;
+}
+
+.navbar {
+
+    width: 100%;
+    height: 200px;
+    border-radius: 0px;
+    align-self: center;
+    align-items: center;
+    background-color: #f8f7f6;
+    margin-bottom: 10px;
+
+}
+
+/* Style the links inside the navigation bar */
+.navbar a {
+  float: inline-start;
+  color: #5b3232;
+  text-align: center;
+  align-items: center;
+  padding: 14px 16px;
+  text-decoration: none;
+  font-size: 17px;
+}
+
+/* Change the color of links on hover */
+.navbar a:hover {
+  background-color: #9c9fff;
+  color: rgb(0, 0, 0);
+}
+
+/* Add a color to the active/current link */
+.navbar a.active {
+  background-color: #04AA6D;
+  color: rgb(0, 0, 0);
+}
+
+.buttons button {
+    width: 80%;
+    align-self: center;
+    color: #ffffff00;
+    border: none;
+    outline: none;
+    font-size: 0.9rem;
+    padding: px 0;
+    margin-bottom: 13px;
+    background: none;
+    border-radius: 0px;
+    cursor: pointer;
+}
+
+
+.drawing-board {
+  background: rgb(255, 255, 255);
+    flex: 1;
+}
+
+
+.drawing-board canvas {
+    background: rgb(255, 255, 255);
+    width: 100%;
+    height: 100%;
+}
+
+.drawing-board p {
+  background: rgb(255, 255, 255);
+  text-align: right;
+  width: 100%;
+  
+}
