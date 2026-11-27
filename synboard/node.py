@@ -39,7 +39,7 @@ from typing import Dict, Optional, Tuple
 from .clients import ClientSession
 from .logging_setup import setup_logging
 from .raft import ENTRY_COMMAND, ENTRY_CONFIG, LEADER, RAFT_MESSAGE_TYPES, RaftNode
-from .state_machine import BoardStateMachine, validate_op
+from .board import BoardStateMachine, validate_op
 from .storage import RaftStorage
 from .transport import PeerTransport
 from .web import HttpServer
