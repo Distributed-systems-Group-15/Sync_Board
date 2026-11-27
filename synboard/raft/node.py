@@ -17,6 +17,7 @@ from .messages import (APPEND_ENTRIES, APPEND_ENTRIES_REPLY, CANDIDATE, ENTRY_CO
 
 MAX_BATCH_BYTES = 1024 * 1024   # soft limit for one AppendEntries message
 APPLY_CHUNK = 200               # entries applied in one go before other work gets a turn
+NEVER = float("-inf")           # the clock can start near zero, so 0 is not "long ago"
 
 logger = logging.getLogger("synboard.raft")
 
@@ -49,7 +50,7 @@ class RaftNode:
         self.elections_started = 0
         self._votes = set()
         self._pre_votes = None          # ids that said yes, while we are asking
-        self._last_leader_contact = 0.0
+        self._last_leader_contact = NEVER
         self._election_deadline = 0.0
 
         # only used while leader
@@ -58,7 +59,7 @@ class RaftNode:
         self._last_ack = {}             # peer -> when it last answered
         self._leaving = {}              # removed peer -> index of the entry that removed it
         self._inflight = set()          # op ids in the log that are not applied yet
-        self._last_broadcast = 0.0
+        self._last_broadcast = NEVER
         self._replication_scheduled = False
 
         # the newest config entry in the log wins, even before it is committed (4.1)
@@ -272,7 +273,7 @@ class RaftNode:
         # its followers quiet for ever while committing nothing
         window = self.election_timeout[1]
         answering = {peer for peer in self.members
-                     if peer == self.node_id or now - self._last_ack.get(peer, 0.0) < window}
+                     if peer == self.node_id or now - self._last_ack.get(peer, NEVER) < window}
         return len(answering) >= self.quorum()
 
     def _set_leader(self, leader_id):

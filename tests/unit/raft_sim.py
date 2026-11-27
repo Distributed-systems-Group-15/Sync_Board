@@ -165,7 +165,7 @@ class Cluster:
         for other_id, other in self.nodes.items():
             if other_id != node_id:
                 other._election_deadline = self.clock.now + 50
-                other._last_leader_contact = 0.0
+                other._last_leader_contact = float("-inf")
         node.tick()
         await self.settle()
         assert node.role == LEADER, f"{node_id} did not win: {node.status()}"

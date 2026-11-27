@@ -90,7 +90,7 @@ class PeerTransport:
             queue.put_nowait(self._encode(message))
         except asyncio.QueueFull:
             now = time.monotonic()
-            if now - self._last_drop_warning.get(peer_id, 0.0) > 5.0:
+            if now - self._last_drop_warning.get(peer_id, float("-inf")) > 5.0:
                 self._last_drop_warning[peer_id] = now
                 logger.warning("send queue to %s is full, dropping messages", peer_id)
 
