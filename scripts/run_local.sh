@@ -16,13 +16,19 @@ cd "$ROOT"
 DATA="${SYNBOARD_DATA:-$ROOT/data}"
 mkdir -p "$DATA"
 
-start_node() {  # start_node <k> [extra args]
-  local k="$1"; shift
+start_node() {  # start_node <k>
+  local k="$1" i args=""
   if [ -f "$DATA/n$k.pid" ] && kill -0 "$(cat "$DATA/n$k.pid")" 2>/dev/null; then
     echo "n$k already running"; return
   fi
+  # n4 and up are not in the cluster file and have to say where they listen
+  [ "$k" -le 3 ] || args="--host 127.0.0.1 --peer-port 900$k --http-port 800$k"
+  # --join only matters for a node the cluster does not have (any more)
+  args="$args --join"
+  for i in 1 2 3; do [ "$i" = "$k" ] || args="$args 127.0.0.1:900$i"; done
+  # shellcheck disable=SC2086
   nohup python3 -m synboard.node --id "n$k" --config config/cluster.local.json \
-    --data-dir "$DATA/n$k" "$@" >> "$DATA/n$k.out" 2>&1 &
+    --data-dir "$DATA/n$k" $args >> "$DATA/n$k.out" 2>&1 &
   echo $! > "$DATA/n$k.pid"
   echo "n$k started -> http://127.0.0.1:800$k/"
 }
@@ -39,13 +45,9 @@ print(f\"  {s['node']:<4} {s['role']:<9} term={s['term']:<3} leader={str(s['lead
 
 case "${1:-help}" in
   start)  for k in 1 2 3; do start_node "$k"; done; sleep 4; status ;;
-  add)    k="${2:?usage: add <4-9>}"
-          start_node "$k" --host 127.0.0.1 --peer-port "900$k" --http-port "800$k" --join 127.0.0.1:9001
-          sleep 5; status ;;
+  add)    start_node "${2:?usage: add <4-9>}"; sleep 5; status ;;
   crash)  kill -9 "$(cat "$DATA/n${2:?}.pid")" && echo "n$2 killed" ;;
-  revive) k="${2:?}"
-          if [ "$k" -le 3 ]; then start_node "$k"
-          else start_node "$k" --host 127.0.0.1 --peer-port "900$k" --http-port "800$k" --join 127.0.0.1:9001; fi ;;
+  revive) start_node "${2:?usage: revive <1-9>}" ;;
   status) status ;;
   stop)   for f in "$DATA"/*.pid; do [ -f "$f" ] && kill "$(cat "$f")" 2>/dev/null || true; rm -f "$f"; done; echo stopped ;;
   reset)  "$0" stop
