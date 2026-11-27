@@ -3,3 +3,5 @@ __pycache__/
 *.pyc
 .DS_Store
 synboard-bundle-*.tar.gz
+logs/
+*.pdf
