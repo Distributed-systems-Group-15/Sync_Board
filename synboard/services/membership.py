@@ -18,6 +18,7 @@ class MembershipService:
         self.join_addresses = list(join_addresses)
         self.timing = timing
         self.admitted = False       # set once the cluster has had us as a member
+        self._log_length_at_start = raft.log.last_index
 
     def _in_cluster(self):
         # in the configuration with our current address, and a leader is talking to us.
@@ -26,6 +27,13 @@ class MembershipService:
 
     def on_membership_change(self, members):
         if self._in_cluster():
+            self.admitted = True
+
+    def on_config_committed(self, index, members):
+        # A node that is still catching up can receive "added" and "removed
+        # again" in one batch and never see itself in the member list. What
+        # was already on disk at start does not count: that may be out of date.
+        if index > self._log_length_at_start and members.get(self.node_id) == self.info:
             self.admitted = True
 
     async def join_loop(self):

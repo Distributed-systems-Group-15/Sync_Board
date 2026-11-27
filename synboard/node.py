@@ -22,7 +22,7 @@ from .api.ws_session import Sessions
 from .board import BoardStateMachine
 from .config import load_config, parse_args
 from .logging_setup import setup_logging
-from .raft import MESSAGE_TYPES as RAFT_MESSAGES, CorruptState, RaftNode, RaftStorage
+from .raft import ENTRY_CONFIG, MESSAGE_TYPES as RAFT_MESSAGES, CorruptState, RaftNode, RaftStorage
 from .services import messages
 from .services.membership import MembershipService
 from .services.operations import OperationService
@@ -100,6 +100,8 @@ class SynBoardNode:
 
     def _on_entry_applied(self, index, entry):
         self.operations.on_entry_applied(index, entry)
+        if entry["type"] == ENTRY_CONFIG:
+            self.membership.on_config_committed(index, entry["data"]["members"])
 
     def _on_membership_change(self, members):
         self.membership.on_membership_change(members)
