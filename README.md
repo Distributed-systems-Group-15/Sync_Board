@@ -137,6 +137,27 @@ The browser shows the line at once and marks it as pending until the ack arrives
   If it hears nothing for 1.5–3 s it tries to become leader.
 - **Candidate**: asking the others for votes. A majority makes it the leader.
 
+### Architecture and patterns in one place
+
+**Architecture.** Inside a node it is a classic *layered architecture*
+(API → services → domain → infrastructure, see the picture above). Across nodes
+it is *state machine replication*: every node runs the same deterministic state
+machine (`board/`) and Raft makes sure they all feed it the same log.
+The browser code is split the MVC way: `board.js` is the model, `render.js` the
+view, `tools.js` the controller.
+
+| Pattern | Where | Why |
+|---|---|---|
+| Command | Every change is an operation object (`add`, `update`, `delete`, ...) stored in the log; undo sends the opposite operation (`frontend/js/board.js`) | Operations can be ordered, replicated, replayed and undone |
+| Write-ahead log | `raft/storage.py`, `raft/log.py` | Nothing is acknowledged before it is on disk, so a restart loses nothing |
+| Observer (callbacks) | Raft calls `on_apply` / `on_membership_change`; the board calls `onChange`; the connection calls `onMessage` | Lower layers do not know who is listening |
+| Dependency injection | `node.py` builds every part and hands each one what it needs; Raft gets its clock and storage from outside | Parts can be tested alone, with a fake clock, network or disk |
+| Facade | `services/status.py` over Raft, board and transport; `RaftLog` over memory and disk | One simple view for the API; log indexes handled in one place |
+| Producer–consumer queue | One send queue per peer (`transport.py`) and per browser (`api/ws_session.py`) | A slow peer or browser cannot block the node |
+| Heartbeat / failure detector | Leader heartbeats in `raft/node.py`, `Presence` in `services/presence.py` | Noticing that a node is gone |
+| Idempotent receiver | `op_id` check in `board/state_machine.py` | Sending an operation twice is safe, which makes retries safe |
+| Optimistic UI | `frontend/js/board.js` (committed state + pending operations) | Drawing feels instant although it is confirmed by a majority |
+
 ### Why no web framework
 
 The server side is standard library only. The HTTP part is four JSON routes, a
