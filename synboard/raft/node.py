@@ -26,7 +26,7 @@ class RaftNode:
     def __init__(self, node_id, transport, storage, bootstrap_members,
                  on_apply, on_membership_change, is_duplicate,
                  heartbeat_interval=0.25, election_timeout=(1.5, 3.0), max_batch=64,
-                 clock=time.monotonic):
+                 clock=time.monotonic, addresses=None):
         self.node_id = node_id
         self.transport = transport
         self.storage = storage
@@ -64,6 +64,7 @@ class RaftNode:
 
         # the newest config entry in the log wins, even before it is committed (4.1)
         self.bootstrap_members = dict(bootstrap_members)
+        self.addresses = dict(addresses or {})  # from the cluster file, see _reload_config
         self.members = {}
         self.config_index = 0
         self._reload_config(notify=False)
@@ -503,6 +504,9 @@ class RaftNode:
         index, members = self.log.latest_config()
         if members is None:
             members = self.bootstrap_members
+        # The log remembers the addresses from when a node was added. After the
+        # machines got new IPs the cluster file is right and the log is not.
+        members = {peer: self.addresses.get(peer, info) for peer, info in members.items()}
         self.config_index = index
         if members == self.members:
             return

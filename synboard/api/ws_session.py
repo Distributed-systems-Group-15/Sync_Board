@@ -73,3 +73,34 @@ class ClientSession:
 
     def describe(self):
         return {"user": self.user_id, "name": self.name, "color": self.color}
+
+
+class Sessions:
+    """The browsers connected to this node."""
+
+    def __init__(self):
+        self._sessions = set()
+
+    def add(self, session):
+        self._sessions.add(session)
+
+    def discard(self, session):
+        self._sessions.discard(session)
+
+    def __len__(self):
+        return len(self._sessions)
+
+    def __iter__(self):
+        return iter(list(self._sessions))
+
+    def broadcast(self, board, message, exclude=None):
+        """Sends to everyone looking at `board`. The message is encoded once."""
+        text = json.dumps(message, separators=(",", ":"))
+        for session in self:
+            if session.board == board and session is not exclude:
+                session.send_text(text)
+
+    def broadcast_all(self, message):
+        text = json.dumps(message, separators=(",", ":"))
+        for session in self:
+            session.send_text(text)
