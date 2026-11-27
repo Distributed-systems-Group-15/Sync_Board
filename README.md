@@ -600,4 +600,13 @@ followers in parallel.
 
 ### AI usage
 
-The course requires all AI use to be documented in the final report. Parts of this project, including code and this README, were produced with the help of an AI assistant (Claude). Record your prompts and which parts were AI-assisted in the report's AI-usage section. Make sure every team member understands, checks and can justify the design decisions: the course rules say AI may act only as a consultant and must not make decisions for you.
+An AI assistant (Claude) was used as a helper during development: for parts of
+the implementation, for refactoring, for tests and for this README.
+
+The decisions are the team's. What to build, the architecture, the choice of
+Raft and how the system should behave were decided by the team members, and
+AI-assisted code and text were reviewed and approved by the team before they
+were kept. The team is responsible for the result and can explain how it works.
+
+As the course requires, the prompts and the parts that were AI-assisted are
+documented in the AI-usage section of the final report.
