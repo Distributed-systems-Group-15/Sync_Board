@@ -600,13 +600,9 @@ followers in parallel.
 
 ### AI usage
 
-An AI assistant (Claude) was used as a helper during development: for parts of
-the implementation, for refactoring, for tests and for this README.
+All decisions in this project were made by the team members. AI (Claude)
+provided assistance wherever it was needed. The decisions, the approvals and the
+understanding of the system come from the human side.
 
-The decisions are the team's. What to build, the architecture, the choice of
-Raft and how the system should behave were decided by the team members, and
-AI-assisted code and text were reviewed and approved by the team before they
-were kept. The team is responsible for the result and can explain how it works.
-
-As the course requires, the prompts and the parts that were AI-assisted are
-documented in the AI-usage section of the final report.
+As the course requires, the AI use is documented in the AI-usage section of the
+final report.
