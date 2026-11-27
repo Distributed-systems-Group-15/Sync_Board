@@ -1,26 +1,23 @@
 #!/usr/bin/env bash
-# =============================================================================
-# SynBoard cluster control for Multipass VMs.
+# SynBoard on Multipass VMs: one VM per node, named synboard-1, synboard-2, ...
+# VMs with other names are never touched.
 #
-# Only VMs whose names start with "synboard-" are ever touched. Each VM is one
-# node with its own IP address. Node id = VM name, HTTP port 8000, peer port 9000.
-#
-#   scripts/cluster.sh setup            create synboard-1..3 (if missing) + write config
+#   scripts/cluster.sh setup            create synboard-1..3 (if missing) and write the cluster file
 #   scripts/cluster.sh deploy           copy the code to every synboard VM
-#   scripts/cluster.sh start            start the node process on synboard-1..3
-#   scripts/cluster.sh list             list only the synboard-* VMs (name, state, IP)
+#   scripts/cluster.sh start            start the node on every synboard VM
+#   scripts/cluster.sh restart          stop and start all nodes (after a deploy)
+#   scripts/cluster.sh list             the synboard VMs (name, state, IP)
 #   scripts/cluster.sh status           role / term / leader / applied index of each node
-#   scripts/cluster.sh urls             print the browser URLs
-#   scripts/cluster.sh logs [vm]        copy node logs from the VMs into ./logs/
-#   scripts/cluster.sh crash <vm>       kill -9 the node process (simulated crash)
-#   scripts/cluster.sh revive <vm>      restart a crashed node (it catches up from the leader)
-#   scripts/cluster.sh add <n>          create synboard-<n>, deploy, and JOIN the running cluster
-#   scripts/cluster.sh stop             stop all node processes (VMs keep running)
-#   scripts/cluster.sh reset            stop nodes and wipe their Raft data (fresh board)
+#   scripts/cluster.sh urls             the addresses to open in a browser
+#   scripts/cluster.sh logs [vm]        copy node.log from the VMs into ./logs/
+#   scripts/cluster.sh crash <vm>       kill -9 the node (simulated crash)
+#   scripts/cluster.sh revive <vm>      start a node again; it catches up from the leader
+#   scripts/cluster.sh add <n>          create synboard-<n> and join it to the running cluster
+#   scripts/cluster.sh stop             stop all nodes (the VMs keep running)
+#   scripts/cluster.sh reset            stop all nodes and delete their data (empty board)
 #   scripts/cluster.sh benchmark [args] run scripts/benchmark.py against all nodes
 #
-# Typical first run:   setup -> deploy -> start -> urls
-# =============================================================================
+# First run:  setup, deploy, start, urls
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -105,15 +102,30 @@ deploy_to() {
   log "deployed code to $vm:$REMOTE_DIR"
 }
 
-# start_node <vm> [extra args...]
+# host:peer_port of every synboard VM except the given one
+seeds_for() {
+  local seeds="" other
+  for other in $(all_vms); do
+    [ "$other" = "$1" ] || seeds="$seeds $(vm_ip "$other"):$PEER_PORT"
+  done
+  echo "$seeds"
+}
+
 start_node() {
-  local vm="$1"; shift
+  local vm="$1" args="" seeds
   if multipass exec "$vm" -- pgrep -f "synboard.node" >/dev/null 2>&1; then
     log "$vm: node already running"
     return
   fi
-  # setsid -f fully detaches the node from the multipass exec session so the call returns.
-  multipass exec "$vm" -- bash -c "mkdir -p $REMOTE_DATA && cd $REMOTE_DIR && setsid -f python3 -m synboard.node --id $vm --config config/cluster.multipass.json --data-dir $REMOTE_DATA $* >> $REMOTE_DATA/stdout.log 2>&1 < /dev/null"
+  # --join is only used by a node the cluster does not have (any more); for a
+  # member it does nothing. VMs created with "add" are not in the cluster file
+  # and have to say where they can be reached.
+  seeds="$(seeds_for "$vm")"
+  [ -z "$seeds" ] || args="--join $seeds"
+  grep -q "\"$vm\"" "$CONFIG" || args="--host $(vm_ip "$vm") --peer-port $PEER_PORT --http-port $HTTP_PORT $args"
+  # setsid -f detaches the node from the multipass exec session so the call returns.
+  # The node writes its own node.log; only crashes at startup end up in stderr.log.
+  multipass exec "$vm" -- bash -c "mkdir -p $REMOTE_DATA && cd $REMOTE_DIR && setsid -f python3 -m synboard.node --id $vm --config config/cluster.multipass.json --data-dir $REMOTE_DATA $args > /dev/null 2>> $REMOTE_DATA/stderr.log < /dev/null"
   log "$vm: node started -> http://$(vm_ip "$vm"):$HTTP_PORT/"
 }
 
@@ -128,7 +140,8 @@ print_status() {
     curl -s -m 2 "http://$ip:$HTTP_PORT/api/status" | python3 -c "
 import json, sys
 s = json.load(sys.stdin)
-print(f\"  {s['node']:<12} {s['role']:<9} term={s['term']:<3} leader={str(s['leader']):<12} commit={s['commit_index']:<5} applied={s['last_applied']:<5} digest={s['digest']}  members={','.join(s['members'])}\")
+disk = '  DISK ERROR: ' + s['storage_error'] if s.get('storage_error') else ''
+print(f\"  {s['node']:<12} {s['role']:<9} term={s['term']:<3} leader={str(s['leader']):<12} commit={s['commit_index']:<5} applied={s['last_applied']:<5} digest={s['digest']}  members={','.join(s['members'])}{disk}\")
 " 2>/dev/null || echo "  $vm  ($ip) DOWN / not responding"
   done
 }
@@ -142,10 +155,21 @@ case "$cmd" in
     ;;
   deploy)
     [ -f "$CONFIG" ] || { echo "run 'setup' first"; exit 1; }
-    for vm in $(all_vms); do deploy_to "$vm"; done
+    for vm in $(all_vms); do
+      deploy_to "$vm"
+      if multipass exec "$vm" -- pgrep -f "synboard.node" >/dev/null 2>&1; then
+        log "$vm: still running the old code - run '$0 restart' to switch"
+      fi
+    done
     ;;
   start)
-    for vm in $INITIAL_NODES; do start_node "$vm"; done
+    for vm in $(all_vms); do start_node "$vm"; done
+    log "waiting for leader election..."; sleep 4; print_status
+    ;;
+  restart)
+    for vm in $(all_vms); do stop_node "$vm"; done
+    sleep 1
+    for vm in $(all_vms); do start_node "$vm"; done
     log "waiting for leader election..."; sleep 4; print_status
     ;;
   stop)
@@ -186,20 +210,14 @@ case "$cmd" in
     ;;
   revive)
     require_vm_name "${1:-}"
-    if grep -q "\"$1\"" "$CONFIG"; then
-      start_node "$1"
-    else
-      seed="$(vm_ip ${PREFIX}-1)"
-      start_node "$1" --host "$(vm_ip "$1")" --peer-port $PEER_PORT --http-port $HTTP_PORT --join "$seed:$PEER_PORT"
-    fi
+    start_node "$1"
     ;;
   add)
     n="${1:?usage: cluster.sh add <number>, e.g. add 4}"
     vm="${PREFIX}-$n"
     launch_vm "$vm"
     deploy_to "$vm"
-    seed="$(vm_ip ${PREFIX}-1)"
-    start_node "$vm" --host "$(vm_ip "$vm")" --peer-port $PEER_PORT --http-port $HTTP_PORT --join "$seed:$PEER_PORT"
+    start_node "$vm"
     log "waiting for $vm to be added through a Raft membership change..."; sleep 6; print_status
     ;;
   benchmark)
@@ -209,6 +227,6 @@ case "$cmd" in
     python3 "$ROOT/scripts/benchmark.py" --nodes $nodes "$@"
     ;;
   *)
-    sed -n '2,25p' "$0"
+    sed -n '2,21p' "$0"
     ;;
 esac

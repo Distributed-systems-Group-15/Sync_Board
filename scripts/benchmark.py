@@ -1,22 +1,15 @@
 #!/usr/bin/env python3
-"""SynBoard performance benchmark and consistency check.
+"""Measures commit latency and throughput, then checks that all replicas agree.
 
-Opens several simulated users (WebSocket clients) spread over the given nodes.
-Every user adds rectangles to a fresh board, each time waiting for the ``ack``
-(= the op was committed by a Raft majority and applied on the user's node).
+Simulated users (WebSocket clients) are spread over the given nodes. Each adds
+rectangles to a fresh board and waits for the ack, which a node sends once the
+operation is committed by a majority and applied locally.
 
-Reports
-  * commit latency (submit -> ack) per node: mean / p50 / p95 / max
-  * aggregate throughput (committed ops per second)
-  * convergence: after the run, every node must report the same last_applied
-    index, the same digest and the same number of objects on the bench board.
-
-Usage:
     python3 scripts/benchmark.py --nodes 127.0.0.1:8001 127.0.0.1:8002 127.0.0.1:8003
-    python3 scripts/benchmark.py --nodes 192.168.x.a:8000 192.168.x.b:8000 ... --clients 6 --ops 100
-"""
+    python3 scripts/benchmark.py --nodes <ip>:8000 <ip>:8000 <ip>:8000 --clients 6 --ops 100 --window 8
 
-from __future__ import annotations
+Exits with status 1 if operations were rejected or the replicas differ.
+"""
 
 import argparse
 import asyncio
@@ -32,7 +25,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from synboard.api.websocket import connect  # noqa: E402
 
 
-async def run_user(user_no: int, host: str, port: int, board: str, ops: int, window: int) -> list:
+async def run_user(user_no, host, port, board, ops, window):
+    """Returns (latencies in ms of the acknowledged operations, number of rejected ones)."""
     ws = await connect(host, port)
     await ws.send(json.dumps({"t": "hello", "board": board, "user": f"bench-{user_no}",
                               "name": f"bench-{user_no}", "color": "#888"}))
@@ -40,14 +34,20 @@ async def run_user(user_no: int, host: str, port: int, board: str, ops: int, win
         pass
 
     latencies, sent_at = [], {}
+    rejected = 0
     in_flight = asyncio.Semaphore(window)
     done = asyncio.Event()
 
-    async def receiver() -> None:
-        while len(latencies) < ops:
+    async def receiver():
+        nonlocal rejected
+        while len(latencies) + rejected < ops:
             msg = json.loads(await ws.recv())
             if msg.get("t") in ("ack", "nack") and msg.get("op_id") in sent_at:
-                latencies.append((time.perf_counter() - sent_at.pop(msg["op_id"])) * 1000)
+                elapsed = (time.perf_counter() - sent_at.pop(msg["op_id"])) * 1000
+                if msg["t"] == "ack":
+                    latencies.append(elapsed)
+                else:
+                    rejected += 1
                 in_flight.release()
         done.set()
 
@@ -62,15 +62,15 @@ async def run_user(user_no: int, host: str, port: int, board: str, ops: int, win
     await asyncio.wait_for(done.wait(), timeout=120)
     recv_task.cancel()
     await ws.close()
-    return latencies
+    return latencies, rejected
 
 
-def http_json(url: str):
+def http_json(url):
     with urllib.request.urlopen(url, timeout=3) as response:
         return json.loads(response.read())
 
 
-def summarize(name: str, values: list) -> str:
+def summarize(name, values):
     if not values:
         return f"{name:<22} no samples"
     values = sorted(values)
@@ -79,7 +79,7 @@ def summarize(name: str, values: list) -> str:
             f"p50={p(0.5):7.1f}  p95={p(0.95):7.1f}  max={values[-1]:7.1f}")
 
 
-async def main() -> None:
+async def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--nodes", nargs="+", required=True, help="host:http_port of nodes")
     parser.add_argument("--clients", type=int, default=3, help="simulated users (spread over nodes)")
@@ -100,6 +100,8 @@ async def main() -> None:
     results = await asyncio.gather(*(run_user(i, h, p, board, args.ops, args.window)
                                      for i, h, p in targets))
     elapsed = time.perf_counter() - started
+    rejected = sum(count for _, count in results)
+    results = [latencies for latencies, _ in results]
 
     print("\nCommit latency (submit -> ack after majority commit):")
     for node in args.nodes:
@@ -108,6 +110,8 @@ async def main() -> None:
         print("  " + summarize(f"via {node}", per_node))
     all_latencies = [lat for lats in results for lat in lats]
     print("  " + summarize("all", all_latencies))
+    if rejected:
+        print(f"  {rejected} operations were rejected (nack)")
     print(f"\nThroughput: {len(all_latencies)} ops in {elapsed:.2f} s = "
           f"{len(all_latencies) / elapsed:.1f} committed ops/s")
 
@@ -132,7 +136,8 @@ async def main() -> None:
     complete = all(count == expected for _, _, count in statuses.values())
     print(f"  => replicas identical: {'YES' if same else 'NO'}; "
           f"all {expected} objects present everywhere: {'YES' if complete else 'NO'}")
+    return same and complete and not rejected
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    sys.exit(0 if asyncio.run(main()) else 1)

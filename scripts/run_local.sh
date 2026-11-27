@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Run a SynBoard cluster as separate processes on THIS machine (development only -
-# the course requires separate machines for the real demo: use scripts/cluster.sh).
+# A SynBoard cluster as separate processes on this machine, for development.
+# The real deployment (one VM per node) is scripts/cluster.sh.
 #
 #   scripts/run_local.sh start        start n1..n3 (http 8001-8003, peer 9001-9003)
 #   scripts/run_local.sh add <k>      start n<k> (k=4..9) and JOIN it to the running cluster
@@ -8,11 +8,12 @@
 #   scripts/run_local.sh revive <k>   restart node n<k>
 #   scripts/run_local.sh status       role/term/leader of every local node
 #   scripts/run_local.sh stop         stop all local nodes
-#   scripts/run_local.sh reset        stop and delete ./data (fresh board)
+#   scripts/run_local.sh reset        stop and delete the data of n1..n9 (fresh board)
+#   scripts/run_local.sh test         run the test suite
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-DATA="$ROOT/data"
+DATA="${SYNBOARD_DATA:-$ROOT/data}"
 mkdir -p "$DATA"
 
 start_node() {  # start_node <k> [extra args]
@@ -47,6 +48,9 @@ case "${1:-help}" in
           else start_node "$k" --host 127.0.0.1 --peer-port "900$k" --http-port "800$k" --join 127.0.0.1:9001; fi ;;
   status) status ;;
   stop)   for f in "$DATA"/*.pid; do [ -f "$f" ] && kill "$(cat "$f")" 2>/dev/null || true; rm -f "$f"; done; echo stopped ;;
-  reset)  "$0" stop; rm -rf "$DATA"; echo "data wiped" ;;
-  *)      sed -n '2,12p' "$0" ;;
+  reset)  "$0" stop
+          # only what this script created: other nodes may keep their data in the same folder
+          rm -rf "$DATA"/n[1-9] "$DATA"/n[1-9].out "$DATA"/n[1-9].pid; echo "data wiped" ;;
+  test)   shift; exec python3 -m unittest discover -s tests -t . "$@" ;;
+  *)      sed -n '2,13p' "$0" ;;
 esac
