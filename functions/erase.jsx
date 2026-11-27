@@ -1,5 +1,0 @@
-function erase() {
-  return (
-
-  )
-}
