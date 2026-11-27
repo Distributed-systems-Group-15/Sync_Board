@@ -17,6 +17,13 @@ cd "$ROOT"
 DATA="${SYNBOARD_DATA:-$ROOT/data}"
 mkdir -p "$DATA"
 
+node_number() {  # the commands take the number of a node: 1 for n1, 2 for n2, ...
+  case "${1:-}" in
+    [1-9]) ;;
+    *) echo "expected a node number from 1 to 9, e.g. '$0 $2 2' (got '${1:-}')" >&2; exit 1 ;;
+  esac
+}
+
 start_node() {  # start_node <k>
   local k="$1" i args=""
   if [ -f "$DATA/n$k.pid" ] && kill -0 "$(cat "$DATA/n$k.pid")" 2>/dev/null; then
@@ -46,10 +53,11 @@ print(f\"  {s['node']:<4} {s['role']:<9} term={s['term']:<3} leader={str(s['lead
 
 case "${1:-help}" in
   start)  for k in 1 2 3; do start_node "$k"; done; sleep 4; status ;;
-  add)    start_node "${2:?usage: add <4-9>}"; sleep 5; status ;;
-  crash)  kill -9 "$(cat "$DATA/n${2:?}.pid")" && echo "n$2 killed" ;;
-  revive) start_node "${2:?usage: revive <1-9>}" ;;
-  restart) k="${2:?usage: restart <1-9>}"
+  add)    node_number "${2:-}" add; start_node "$2"; sleep 5; status ;;
+  crash)  node_number "${2:-}" crash
+          kill -9 "$(cat "$DATA/n$2.pid" 2>/dev/null)" 2>/dev/null && echo "n$2 killed" || echo "n$2 is not running" ;;
+  revive) node_number "${2:-}" revive; start_node "$2" ;;
+  restart) node_number "${2:-}" restart; k="$2"
           if [ -f "$DATA/n$k.pid" ]; then
             pid="$(cat "$DATA/n$k.pid")"
             kill "$pid" 2>/dev/null || true
