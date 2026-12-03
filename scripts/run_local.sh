@@ -35,7 +35,7 @@ start_node() {  # start_node <k>
   args="$args --join"
   for i in 1 2 3; do [ "$i" = "$k" ] || args="$args 127.0.0.1:900$i"; done
   # shellcheck disable=SC2086
-  nohup python3 -m synboard.node --id "n$k" --config config/cluster.local.json \
+  nohup python3 -m backend.node --id "n$k" --config config/cluster.local.json \
     --data-dir "$DATA/n$k" $args >> "$DATA/n$k.out" 2>&1 &
   echo $! > "$DATA/n$k.pid"
   echo "n$k started -> http://127.0.0.1:800$k/"
