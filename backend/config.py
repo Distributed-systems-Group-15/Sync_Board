@@ -41,7 +41,7 @@ def node_url(info):
 
 
 def parse_args(argv=None):
-    parser = argparse.ArgumentParser(prog="python3 -m synboard.node",
+    parser = argparse.ArgumentParser(prog="python3 -m backend.node",
                                      description="Run one SynBoard server node.")
     parser.add_argument("--id", required=True, help="unique node id, e.g. n1")
     parser.add_argument("--config", help="cluster JSON with the initial members")
