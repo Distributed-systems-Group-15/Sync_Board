@@ -95,7 +95,7 @@ deploy_to() {
   # private /tmp and cannot see files in the host's /tmp.
   local bundle="$ROOT/synboard-bundle-$$.tar.gz"
   # COPYFILE_DISABLE/--no-xattrs keep macOS metadata out of the archive (avoids tar warnings on Linux).
-  COPYFILE_DISABLE=1 tar -C "$ROOT" --no-xattrs --exclude='__pycache__' -czf "$bundle" synboard frontend config scripts
+  COPYFILE_DISABLE=1 tar -C "$ROOT" --no-xattrs --exclude='__pycache__' -czf "$bundle" backend frontend config scripts
   multipass transfer "$bundle" "$vm:/home/ubuntu/synboard.tar.gz"
   multipass exec "$vm" -- bash -c "rm -rf $REMOTE_DIR && mkdir -p $REMOTE_DIR $REMOTE_DATA && tar -xzf /home/ubuntu/synboard.tar.gz -C $REMOTE_DIR && rm /home/ubuntu/synboard.tar.gz"
   rm -f "$bundle"
@@ -113,7 +113,7 @@ seeds_for() {
 
 start_node() {
   local vm="$1" args="" seeds
-  if multipass exec "$vm" -- pgrep -f "synboard.node" >/dev/null 2>&1; then
+  if multipass exec "$vm" -- pgrep -f "backend.node" >/dev/null 2>&1; then
     log "$vm: node already running"
     return
   fi
@@ -125,12 +125,12 @@ start_node() {
   grep -q "\"$vm\"" "$CONFIG" || args="--host $(vm_ip "$vm") --peer-port $PEER_PORT --http-port $HTTP_PORT $args"
   # setsid -f detaches the node from the multipass exec session so the call returns.
   # The node writes its own node.log; only crashes at startup end up in stderr.log.
-  multipass exec "$vm" -- bash -c "mkdir -p $REMOTE_DATA && cd $REMOTE_DIR && setsid -f python3 -m synboard.node --id $vm --config config/cluster.multipass.json --data-dir $REMOTE_DATA $args > /dev/null 2>> $REMOTE_DATA/stderr.log < /dev/null"
+  multipass exec "$vm" -- bash -c "mkdir -p $REMOTE_DATA && cd $REMOTE_DIR && setsid -f python3 -m backend.node --id $vm --config config/cluster.multipass.json --data-dir $REMOTE_DATA $args > /dev/null 2>> $REMOTE_DATA/stderr.log < /dev/null"
   log "$vm: node started -> http://$(vm_ip "$vm"):$HTTP_PORT/"
 }
 
 stop_node() {
-  multipass exec "$1" -- pkill -f "synboard.node" >/dev/null 2>&1 || true
+  multipass exec "$1" -- pkill -f "backend.node" >/dev/null 2>&1 || true
 }
 
 print_status() {
@@ -157,7 +157,7 @@ case "$cmd" in
     [ -f "$CONFIG" ] || { echo "run 'setup' first"; exit 1; }
     for vm in $(all_vms); do
       deploy_to "$vm"
-      if multipass exec "$vm" -- pgrep -f "synboard.node" >/dev/null 2>&1; then
+      if multipass exec "$vm" -- pgrep -f "backend.node" >/dev/null 2>&1; then
         log "$vm: still running the old code - run '$0 restart' to switch"
       fi
     done
@@ -205,7 +205,7 @@ case "$cmd" in
     ;;
   crash)
     require_vm_name "${1:-}"
-    multipass exec "$1" -- pkill -9 -f "synboard.node" || true
+    multipass exec "$1" -- pkill -9 -f "backend.node" || true
     log "$1: node process killed with SIGKILL (simulated crash)"
     ;;
   revive)
