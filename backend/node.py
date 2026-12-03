@@ -1,6 +1,6 @@
 """A SynBoard server node.
 
-    python3 -m synboard.node --id n1 --config config/cluster.local.json
+    python3 -m backend.node --id n1 --config config/cluster.local.json
 
 This file only builds the node out of its parts and starts them:
 

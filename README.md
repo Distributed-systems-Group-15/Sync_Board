@@ -107,13 +107,13 @@ below it.
 | Layer | Folder | Job |
 |---|---|---|
 | Frontend | `frontend/` | The whiteboard page and the dashboard. Runs in the browser, talks to a node over WebSocket |
-| API | `synboard/api/` | Serves the web page and the JSON API, accepts WebSockets, keeps one session per browser |
-| Services | `synboard/services/` | What a node does with a request: get an operation committed, track who is online, let nodes join and leave |
-| Board | `synboard/board/` | The whiteboard itself. Checks operations and applies committed ones, the same way on every node |
-| Raft | `synboard/raft/` | Leader election, log replication, commit, membership changes, and the files on disk |
-| Transport | `synboard/transport.py` | Sends and receives messages between nodes |
+| API | `backend/api/` | Serves the web page and the JSON API, accepts WebSockets, keeps one session per browser |
+| Services | `backend/services/` | What a node does with a request: get an operation committed, track who is online, let nodes join and leave |
+| Board | `backend/board/` | The whiteboard itself. Checks operations and applies committed ones, the same way on every node |
+| Raft | `backend/raft/` | Leader election, log replication, commit, membership changes, and the files on disk |
+| Transport | `backend/transport.py` | Sends and receives messages between nodes |
 
-`synboard/node.py` builds a node out of these parts and starts it.
+`backend/node.py` builds a node out of these parts and starts it.
 
 ### What happens when you draw a line
 
@@ -163,7 +163,7 @@ view, `tools.js` the controller.
 The server side is standard library only. The HTTP part is four JSON routes, a
 few static files and one WebSocket endpoint, so a framework would add an install
 step on every VM and laptop without making the distributed part any simpler.
-Everything web-related on the server is in `synboard/api/`; replacing it with a
+Everything web-related on the server is in `backend/api/`; replacing it with a
 framework later would not touch the other layers. The page itself lives in
 `frontend/` and needs no build step: the node serves those files as they are.
 
@@ -173,7 +173,7 @@ framework later would not touch the other layers. The page itself lives in
 
 ```
 SYN_BOARD/
-├── synboard/                    the server node
+├── backend/                     the server node
 │   ├── node.py                  start here: builds a node and runs it
 │   ├── config.py                command line, cluster file, timeouts
 │   ├── logging_setup.py
@@ -366,7 +366,7 @@ scripts/run_local.sh stop
 scripts/run_local.sh reset     # stop and delete the data of n1..n9
 ```
 
-A single node by hand: `python3 -m synboard.node --id n1 --config config/cluster.local.json`
+A single node by hand: `python3 -m backend.node --id n1 --config config/cluster.local.json`
 
 ### On Multipass VMs (one VM per node)
 
@@ -414,7 +414,7 @@ Put every laptop's address into `config/cluster.lan.json`, copy the folder to
 each laptop, and start one node per laptop:
 
 ```bash
-python3 -m synboard.node --id lap1 --config config/cluster.lan.json
+python3 -m backend.node --id lap1 --config config/cluster.lan.json
 ```
 
 Two things to check first:
@@ -429,7 +429,7 @@ Two things to check first:
 To add a laptop that is not in the file:
 
 ```bash
-python3 -m synboard.node --id lap5 --host <its address> --peer-port 9000 --http-port 8000 \
+python3 -m backend.node --id lap5 --host <its address> --peer-port 9000 --http-port 8000 \
         --join <address of any member>:9000
 ```
 
@@ -462,7 +462,7 @@ No extra packages are needed. 215 tests in three groups:
 |---|---|
 | `tests/unit/` (166) | One layer at a time. Raft runs against a simulated network with a clock the test controls, so elections, partitions, log repair, membership changes and full disks are tested without waiting or luck. Also storage (torn writes), the board, validation, WebSocket, HTTP server, transport. |
 | `tests/integration/` (35) | Complete nodes on localhost ports inside the test process, with short timeouts, used through real WebSockets: drawing through a follower, concurrent writers, exactly-once, leader failure, restart from disk, no majority, joining and removing nodes, the HTTP API, presence. |
-| `tests/e2e/` (14) | Real `python3 -m synboard.node` processes with `kill -9` and the benchmark tool, and the whiteboard page in headless Chrome: every drawing tool, two pages on different nodes, undo, failover. The browser tests are skipped if Chrome is not installed. |
+| `tests/e2e/` (14) | Real `python3 -m backend.node` processes with `kill -9` and the benchmark tool, and the whiteboard page in headless Chrome: every drawing tool, two pages on different nodes, undo, failover. The browser tests are skipped if Chrome is not installed. |
 
 ---
 
