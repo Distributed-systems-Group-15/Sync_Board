@@ -22,7 +22,7 @@ import urllib.request
 import uuid
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from synboard.api.websocket import connect  # noqa: E402
+from backend.api.websocket import connect  # noqa: E402
 
 
 async def run_user(user_no, host, port, board, ops, window):
