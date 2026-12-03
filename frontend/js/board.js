@@ -24,7 +24,7 @@ let confirmed = new Map();
 const undoStack = [];
 const redoStack = [];
 
-// same rules as synboard/board/state_machine.py
+// same rules as backend/board/state_machine.py
 function applyOp(objects, op) {
   switch (op.kind) {
     case 'add': objects.set(op.object.id, op.object); break;
