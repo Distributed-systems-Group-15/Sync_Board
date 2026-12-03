@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# SynBoard
+data/
+logs/
+synboard-bundle-*.tar.gz
+.DS_Store
+*.pdf
+tests/

@@ -1,8 +1,0 @@
-
-function apply (){
-
-}
-
-function submit (){
-
-}

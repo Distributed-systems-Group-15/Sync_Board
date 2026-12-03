@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SynBoard Cluster</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    body { display: block; padding: 16px; overflow: auto; }
+    h1 { margin: 0 0 4px; font-size: 22px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-top: 14px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+    .card.leader { border: 2px solid var(--accent); }
+    .card.down { opacity: .55; border-style: dashed; }
+    .card h2 { margin: 0 0 6px; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+    .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #e5e7eb; text-transform: uppercase; }
+    .badge.leader { background: var(--accent); color: #fff; }
+    .badge.candidate { background: var(--warn); color: #fff; }
+    .badge.down { background: var(--danger); color: #fff; }
+    .summary { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 10px; }
+    .summary div b { font-size: 18px; display: block; }
+    .actions { margin-top: 8px; }
+    .consistent { color: var(--ok); font-weight: 600; }
+    .inconsistent { color: var(--warn); font-weight: 600; }
+    code { background: #eef; padding: 1px 4px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <h1>Syn<span style="color:var(--accent)">Board</span> cluster dashboard</h1>
+  <div class="muted">Polls <code>/api/status</code> on every member once per second.
+    <a href="/">Back to the whiteboard</a></div>
+
+  <div class="summary">
+    <div><span class="muted">Members</span><b id="sMembers">-</b></div>
+    <div><span class="muted">Up</span><b id="sUp">-</b></div>
+    <div><span class="muted">Leader</span><b id="sLeader">-</b></div>
+    <div><span class="muted">Term</span><b id="sTerm">-</b></div>
+    <div><span class="muted">Majority needed</span><b id="sQuorum">-</b></div>
+    <div><span class="muted">Replica consistency</span><b id="sConsistent">-</b></div>
+  </div>
+
+  <div class="cards" id="cards"></div>
+
+<script type="module" src="/static/js/dashboard.js"></script>
+</body>
+</html>
