@@ -4,6 +4,7 @@ A node keeps one outgoing connection per peer and accepts incoming ones on
 its peer port. There are no request/response pairs, a reply is simply a
 message in the other direction. Messages can get lost (a peer is down, a
 queue is full); Raft is built for that and sends again.
+TCP still keeps the order of messages on each connection.
 """
 
 import asyncio

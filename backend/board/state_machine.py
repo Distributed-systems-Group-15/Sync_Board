@@ -1,6 +1,9 @@
 """The whiteboard itself: every node keeps a copy and changes it only by
 applying committed log entries, in log order.
 
+It is deterministic: it does not read the clock or use the network, so every
+node that applies the same log gets the same board.
+
     boards[board_id][object_id] = object      (dict order is the z-order)
 """
 

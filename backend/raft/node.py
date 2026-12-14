@@ -89,6 +89,8 @@ class RaftNode:
                 logger.exception("error in raft tick")
 
     def tick(self):
+        # The leader sends a heartbeat every 250 ms. A follower that hears no
+        # leader within 1.5-3 s starts an election, beginning with a pre-vote.
         now = self.clock()
         if self.role == LEADER:
             if not self._majority_answered_recently(now):

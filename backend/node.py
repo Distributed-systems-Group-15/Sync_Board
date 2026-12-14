@@ -77,6 +77,9 @@ class SynBoardNode:
         await self.transport.start()
         await self.http.start(self.config.bind_host, int(info["http_port"]))
         loop = asyncio.get_running_loop()
+        # the five periodic tasks of a node: Raft timer, operation retry,
+        # presence, join, client housekeeping. All share one event loop,
+        # so no locks are needed.
         self._tasks = [loop.create_task(job) for job in (
             self.raft.run(), self.operations.retry_loop(), self.presence.run(),
             self.membership.join_loop(), self.gateway.housekeeping_loop())]
