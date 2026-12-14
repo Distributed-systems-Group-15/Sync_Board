@@ -601,9 +601,4 @@ followers in parallel.
 
 ### AI usage
 
-All decisions in this project were made by the team members. AI (Claude)
-provided assistance wherever it was needed. The decisions, the approvals and the
-understanding of the system come from the human side.
-
-As the course requires, the AI use is documented in the AI-usage section of the
-final report.
+AI was used for understanding the documentation and formatting the code.
