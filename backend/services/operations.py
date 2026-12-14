@@ -43,7 +43,12 @@ class OperationService:
         self._on_disk_at_start = raft.log.last_index
 
     def submit(self, session, op):
-        """An operation a browser sent us."""
+        """An operation a browser sent us.
+
+        Validated here, forwarded to the leader in a ClientRequest if we are
+        not the leader, replicated with AppendEntries, and once a majority
+        has stored it every node applies it (on_entry_applied).
+        """
         op_id = op.get("op_id") if isinstance(op, dict) else None
         error = validate_op(op) or (None if is_id(op_id) else "missing op_id")
         if error:

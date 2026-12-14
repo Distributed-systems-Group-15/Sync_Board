@@ -45,7 +45,11 @@ def is_color(value):
 
 
 def validate_op(op, nested=False):
-    """Returns an error message for a bad operation, or None if it is fine."""
+    """Returns an error message for a bad operation, or None if it is fine.
+
+    Checked before the operation enters the log: a committed operation is
+    replayed by every node and cannot be removed afterwards.
+    """
     if not isinstance(op, dict):
         return "operation must be an object"
     kind = op.get("kind")
