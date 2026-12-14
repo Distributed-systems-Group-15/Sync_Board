@@ -104,16 +104,19 @@ deploy_to() {
 
 # host:peer_port of every synboard VM except the given one
 seeds_for() {
-  local seeds="" other
+  local seeds="" other ip
   for other in $(all_vms); do
-    [ "$other" = "$1" ] || seeds="$seeds $(vm_ip "$other"):$PEER_PORT"
+    if [ "$other" != "$1" ]; then
+      ip="$(vm_ip "$other" 2>/dev/null || true)"
+      [ -z "$ip" ] || seeds="$seeds $ip:$PEER_PORT"
+    fi
   done
   echo "$seeds"
 }
 
 start_node() {
   local vm="$1" args="" seeds
-  if multipass exec "$vm" -- pgrep -f "backend.node" >/dev/null 2>&1; then
+  if multipass exec "$vm" -- bash -c 'pgrep -f "[b]ackend.node" >/dev/null 2>&1'; then
     log "$vm: node already running"
     return
   fi
@@ -130,7 +133,7 @@ start_node() {
 }
 
 stop_node() {
-  multipass exec "$1" -- pkill -f "backend.node" >/dev/null 2>&1 || true
+  multipass exec "$1" -- bash -c 'pkill -f "[b]ackend.node" >/dev/null 2>&1' || true
 }
 
 print_status() {
@@ -157,13 +160,18 @@ case "$cmd" in
     [ -f "$CONFIG" ] || { echo "run 'setup' first"; exit 1; }
     for vm in $(all_vms); do
       deploy_to "$vm"
-      if multipass exec "$vm" -- pgrep -f "backend.node" >/dev/null 2>&1; then
+      if multipass exec "$vm" -- bash -c 'pgrep -f "[b]ackend.node" >/dev/null 2>&1'; then
         log "$vm: still running the old code - run '$0 restart' to switch"
       fi
     done
     ;;
   start)
-    for vm in $(all_vms); do start_node "$vm"; done
+    targets=("$@")
+    [ ${#targets[@]} -gt 0 ] || targets=($(all_vms))
+    for vm in "${targets[@]}"; do
+      require_vm_name "$vm"
+      start_node "$vm"
+    done
     log "waiting for leader election..."; sleep 4; print_status
     ;;
   restart)
@@ -199,7 +207,7 @@ case "$cmd" in
     mkdir -p "$ROOT/logs"
     for vm in ${1:-$(all_vms)}; do
       require_vm_name "$vm"
-      multipass exec "$vm" -- cat "$REMOTE_DATA/node.log" > "$ROOT/logs/$vm.log" 2>/dev/null || true
+      multipass exec "$vm" -- bash -c "cat '$REMOTE_DATA/node.log' 2>/dev/null || true" > "$ROOT/logs/$vm.log"
       log "saved logs/$vm.log ($(wc -l < "$ROOT/logs/$vm.log" | tr -d ' ') lines)"
     done
     ;;
