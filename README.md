@@ -596,14 +596,3 @@ followers in parallel.
 | A node refuses to start: `raft_meta.json is damaged` | The machine crashed while writing without `--fsync` | Delete that node's data directory; it copies the log from the leader |
 | `cannot start node ...: Address already in use` | The node is already running | `scripts/cluster.sh status`, or stop the old process |
 | Drawings vanish with "Operation rejected: timed out" | No majority for 30 s | Bring a node back; draw again |
-
----
-
-### AI usage
-
-All decisions in this project were made by the team members. AI (Claude)
-provided assistance wherever it was needed. The decisions, the approvals and the
-understanding of the system come from the human side.
-
-As the course requires, the AI use is documented in the AI-usage section of the
-final report.
